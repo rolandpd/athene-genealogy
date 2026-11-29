@@ -1,3 +1,5 @@
+import { AtheneDate } from '../date/AtheneDate';
+import { isGedcomDisplay } from '../date/dateLink';
 import { type GedcomIndividual, type VaultEvent, type VaultModel, parseWikilink, yearOfDateLink } from './model';
 import { isValidUid } from './uid';
 
@@ -274,13 +276,20 @@ export interface DateLinkIssue {
 
 /**
  * Vergleicht Linkziel und Anzeigetext eines Datumslinks.
- * Geprüft werden nur rein numerische Anzeigen (TT.MM.JJJJ, MM.JJJJ, JJJJ, ISO);
- * Zeiträume (1774/1779), Monatsnamen und Freitext werden übersprungen.
+ * GEDCOM-7-Anzeigen ("ABT 10 OCT 1774", "BET 1820 AND 1830") werden vollständig geprüft:
+ * Das Linkziel muss dem (Anfangs-)Datum entsprechen. Bei alten Anzeigen nur rein numerische
+ * (TT.MM.JJJJ, MM.JJJJ, JJJJ, ISO); Zeiträume, Monatsnamen und Freitext werden übersprungen.
  */
 export function checkDateLink(raw: string): DateLinkIssue['reason'] | null {
 	const link = parseWikilink(raw);
 	if (!link?.display) return null;
 	const target = link.target;
+	if (isGedcomDisplay(link.display)) {
+		const start = AtheneDate.parseGedcom(link.display)?.startIso;
+		if (!start) return 'unreadable';
+		if (start === target) return null;
+		return start.startsWith(target + '-') ? 'coarse' : 'mismatch';
+	}
 	let display = link.display.replace(/[~?]/g, '').trim();
 	display = display.replace(/^\.\.\//, '').replace(/\/\.\.$/, '');
 	if (display.includes('/') || /[A-Za-zÄÖÜäöü]/.test(display)) return null;

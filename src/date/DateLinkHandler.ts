@@ -1,5 +1,5 @@
 import type AtheneGenealogyPlugin from '../main';
-import { AtheneDate } from '../date';
+import { dateFromLink } from './dateLink';
 
 /** Matches YYYY, YYYY-MM, YYYY-MM-DD with optional EDTF qualifier (~, ?, %) */
 const DATE_RE = /^\d{4}(?:-\d{2}(?:-\d{2})?)?[~?%]?$/;
@@ -13,7 +13,8 @@ function decorateIfDate(el: Element): void {
 	const href = el.getAttribute('data-href') ?? el.getAttribute('href') ?? '';
 	if (!isDatumHref(href)) return;
 	el.classList.add('athene-date-link');
-	const display = AtheneDate.parse(href)?.toDisplay();
+	// Tooltip: deutsche Anzeige aus dem Linktext (GEDCOM 7 oder alte Form), sonst aus dem Linkziel
+	const display = dateFromLink(href.replace(/[~?%]$/, ''), el.textContent ?? undefined)?.toDisplay();
 	// Override Obsidian's aria-label (shows raw href) with our formatted date
 	if (display) el.setAttribute('aria-label', display);
 }

@@ -41,6 +41,21 @@ function parseEdtfParts(edtfStr: string): { year: number; month: number; day: nu
   };
 }
 
+/** GEDCOM date "8 MAR 1837" / "MAR 1837" / "1837" → ISO "1837-03-08" / "1837-03" / "1837", else null. */
+function gedcomDateToIso(s: string): string | null {
+  const m = s.trim().match(/^(?:(\d{1,2}) )?(?:([A-Z]{3}) )?(\d{3,4})$/);
+  if (!m) return null;
+  const year = m[3]!.padStart(4, '0');
+  if (!m[2]) return m[1] ? null : year;
+  const mon = GEDCOM_MONTHS.indexOf(m[2]);
+  if (mon < 0) return null;
+  const mm = String(mon + 1).padStart(2, '0');
+  if (!m[1]) return `${year}-${mm}`;
+  const day = Number(m[1]);
+  if (day < 1 || day > 31) return null;
+  return `${year}-${mm}-${String(day).padStart(2, '0')}`;
+}
+
 export type DatePrecision = 'YEAR' | 'MONTH' | 'DATE';
 
 const GERMAN_MONTHS = [
@@ -58,11 +73,14 @@ export class AtheneDate {
   readonly qualifiers: ReadonlySet<DateQualifier>;
 
   private readonly parsed: EdtfResult;
+  /** Original GEDCOM 7 date value, if parsed via parseGedcom() — exported 1:1. */
+  private readonly gedcom?: string;
 
-  private constructor(rawString: string, parsed: EdtfResult, qualifiers: Set<DateQualifier>) {
+  private constructor(rawString: string, parsed: EdtfResult, qualifiers: Set<DateQualifier>, gedcom?: string) {
     this.rawString = rawString;
     this.parsed = parsed;
     this.qualifiers = qualifiers;
+    this.gedcom = gedcom;
   }
 
   // ── Factory ──────────────────────────────────────────────────────────────
@@ -95,6 +113,67 @@ export class AtheneDate {
     }
   }
 
+  /**
+   * Parse a GEDCOM 7 date value (the display text of vault date links since #1):
+   * "8 MAR 1837", "JUN 1747", "1774", "ABT|CAL|EST|BEF|AFT <date>",
+   * "BET <date> AND <date>", "FROM <date> [TO <date>]", "TO <date>".
+   * Internally mapped to EDTF + qualifiers; toGedcom55()/toGedcom7() return the value unchanged.
+   */
+  static parseGedcom(str: string): AtheneDate | null {
+    if (!str) return null;
+    const s = str.trim().replace(/\s+/g, ' ');
+    let edtfStr: string | null = null;
+    const extra: DateQualifier[] = [];
+    let m: RegExpMatchArray | null;
+    if ((m = s.match(/^(ABT|CAL|EST|BEF|AFT) (.+)$/))) {
+      const iso = gedcomDateToIso(m[2]!);
+      if (!iso) return null;
+      switch (m[1]) {
+        case 'ABT': edtfStr = `${iso}~`; break;
+        case 'CAL': edtfStr = iso; extra.push('CALCULATED'); break;
+        case 'EST': edtfStr = iso; extra.push('ESTIMATED'); break;
+        case 'BEF': edtfStr = `../${iso}`; break;
+        case 'AFT': edtfStr = `${iso}/..`; break;
+      }
+    } else if ((m = s.match(/^BET (.+) AND (.+)$/))) {
+      const a = gedcomDateToIso(m[1]!), b = gedcomDateToIso(m[2]!);
+      if (a && b) edtfStr = `${a}/${b}`;
+    } else if ((m = s.match(/^FROM (.+?)(?: TO (.+))?$/))) {
+      const a = gedcomDateToIso(m[1]!), b = m[2] ? gedcomDateToIso(m[2]) : '..';
+      if (a && b) edtfStr = `${a}/${b}`;
+    } else if ((m = s.match(/^TO (.+)$/))) {
+      const b = gedcomDateToIso(m[1]!);
+      if (b) edtfStr = `../${b}`;
+    } else {
+      edtfStr = gedcomDateToIso(s);
+    }
+    if (!edtfStr) return null;
+    const d = AtheneDate.parse(edtfStr, extra);
+    return d ? new AtheneDate(edtfStr, d.parsed, new Set(d.qualifiers), s) : null;
+  }
+
+  /** GEDCOM 7 first, then EDTF. */
+  static parseAny(str: string, extraQualifiers: DateQualifier[] = []): AtheneDate | null {
+    const g = AtheneDate.parseGedcom(str);
+    if (g) return extraQualifiers.reduce((d, q) => d.withQualifier(q), g);
+    return AtheneDate.parse(str, extraQualifiers);
+  }
+
+  /** The GEDCOM 7 value this date was parsed from, if any. */
+  get gedcomValue(): string | undefined {
+    return this.gedcom;
+  }
+
+  /** Start of the date as ISO (lower bound of a range, else the date itself) — matches the link target. */
+  get startIso(): string | undefined {
+    if (this.parsed.type === 'Interval') {
+      const iv = this.parsed;
+      const d = isEdtfDate(iv.lower) ? iv.lower : isEdtfDate(iv.upper) ? iv.upper : null;
+      return d?.edtf.slice(0, d.precision >= 3 ? 10 : d.precision >= 2 ? 7 : 4);
+    }
+    return this.isoDate;
+  }
+
   // ── Qualifier helpers ────────────────────────────────────────────────────
 
   hasQualifier(q: DateQualifier): boolean {
@@ -105,7 +184,7 @@ export class AtheneDate {
   withQualifier(q: DateQualifier): AtheneDate {
     const next = new Set(this.qualifiers);
     next.add(q);
-    return new AtheneDate(this.rawString, this.parsed, next);
+    return new AtheneDate(this.rawString, this.parsed, next, this.gedcom);
   }
 
   // ── Type guards ──────────────────────────────────────────────────────────
@@ -195,14 +274,17 @@ export class AtheneDate {
   // ── Display ───────────────────────────────────────────────────────────────
 
   /** German display string: "23. Juni 1897", "ca. 1897", "vor 1897", "nach 1897" */
-  toDisplay(): string {
+  /** @param style 'long' = "23. Juni 1897" (Tooltip), 'short' = "23.06.1897" (Listen, Zeitleiste) */
+  toDisplay(style: 'long' | 'short' = 'long'): string {
     if (this.parsed.type === 'Interval') {
       const iv = this.parsed;
       const lower = isEdtfDate(iv.lower) ? iv.lower : null;
       const upper = isEdtfDate(iv.upper) ? iv.upper : null;
-      if (!lower && upper)  return `vor ${this.formatDate(upper)}`;
-      if (lower && !upper)  return `nach ${this.formatDate(lower)}`;
-      if (lower && upper)   return `${this.formatDate(lower)}–${this.formatDate(upper)}`;
+      const from = this.gedcom?.startsWith('FROM ') || this.gedcom?.startsWith('TO ');
+      if (!lower && upper)  return `${from ? 'bis' : 'vor'} ${this.formatDate(upper, style)}`;
+      if (lower && !upper)  return `${from ? 'ab' : 'nach'} ${this.formatDate(lower, style)}`;
+      if (lower && upper && this.gedcom?.startsWith('BET ')) return `zw. ${this.formatDate(lower, style)} und ${this.formatDate(upper, style)}`;
+      if (lower && upper)   return `${this.formatDate(lower, style)}–${this.formatDate(upper, style)}`;
       return this.rawString;
     }
 
@@ -215,11 +297,17 @@ export class AtheneDate {
                     this.hasQualifier('CALCULATED') ||
                     this.hasQualifier('ESTIMATED');
     const suffix = this.hasQualifier('UNCERTAIN') && !covered ? '?' : '';
-    return `${prefix}${this.formatDate(d)}${suffix}`;
+    return `${prefix}${this.formatDate(d, style)}${suffix}`;
   }
 
-  private formatDate(d: EdtfDate): string {
+  private formatDate(d: EdtfDate, style: 'long' | 'short' = 'long'): string {
     const { year, month, day } = parseEdtfParts(d.edtf);
+    if (style === 'short') {
+      const mm = String(month + 1).padStart(2, '0');
+      if (d.precision >= 3) return `${String(day).padStart(2, '0')}.${mm}.${year}`;
+      if (d.precision >= 2) return `${mm}.${year}`;
+      return String(year);
+    }
     if (d.precision >= 3) return `${day}. ${GERMAN_MONTHS[month]} ${year}`;
     if (d.precision >= 2) return `${GERMAN_MONTHS[month]} ${year}`;
     return String(year);
@@ -234,6 +322,7 @@ export class AtheneDate {
 
   /** GEDCOM 5.5.1 date phrase. */
   toGedcom55(): string {
+    if (this.gedcom) return this.gedcom;
     if (this.parsed.type === 'Interval') {
       const iv = this.parsed;
       const lower = isEdtfDate(iv.lower) ? iv.lower : null;
@@ -260,6 +349,7 @@ export class AtheneDate {
 
   /** GEDCOM 7 date phrase (nearly 1:1 EDTF for most vault values). */
   toGedcom7(): string {
+    if (this.gedcom) return this.gedcom;
     if (this.hasQualifier('CALCULATED')) return `CAL ${this.rawString.replace('?', '')}`;
     if (this.hasQualifier('ESTIMATED'))  return `EST ${this.rawString.replace('?', '')}`;
     return this.rawString;
@@ -278,8 +368,8 @@ export class AtheneDate {
    * @returns "40" (years), "13m" (months < 24), "40d" (days < 62), or null if not computable
    */
   static calculateAge(birthDateStr: string, eventDateStr: string, qualifier?: string): string | null {
-    const birth = AtheneDate.parse(birthDateStr);
-    const event = AtheneDate.parse(eventDateStr);
+    const birth = AtheneDate.parseAny(birthDateStr);
+    const event = AtheneDate.parseAny(eventDateStr);
     if (!birth || !event) return null;
 
     const birthIso = birth.isoDate;
@@ -321,7 +411,7 @@ export class AtheneDate {
       }
     }
 
-    if (qualifier === '~') return `~${age}`;
+    if (qualifier === '~' || qualifier === 'ABT' || qualifier === 'EST' || qualifier === 'CAL') return `~${age}`;
     if (qualifier === '?') return `${age}?`;
     return age;
   }

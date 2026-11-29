@@ -1,3 +1,4 @@
+import { DATE_TARGET_RE, dateFromLink } from '../date/dateLink';
 import { App, BasesEntry, BasesPropertyId, BasesView, Keymap, QueryController, Value, sanitizeHTMLToDom } from 'obsidian';
 
 export const ZEITLEISTE_VIEW_TYPE = 'athene-zeitleiste';
@@ -129,7 +130,9 @@ export class AtheneZeitleisteView extends BasesView {
 
 	private resolveWikilinks(s: string): string {
 		return s.replace(/\[\[([^\]|]*)\|?([^\]]*)\]\]/g, (_, target: string, display: string) =>
-			display || target.split('/').pop()!.replace(/\.md$/, '')
+			// Datumslinks deutsch anzeigen ("ABT 1774" → "ca. 1774", "8 MAR 1837" → "08.03.1837"), sonst Linktext
+			(DATE_TARGET_RE.test(target) ? dateFromLink(target, display)?.toDisplay('short') : undefined)
+			|| display || target.split('/').pop()!.replace(/\.md$/, '')
 		);
 	}
 

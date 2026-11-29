@@ -19,6 +19,14 @@ describe('dateLinkToGedcom', () => {
 		['[[1774|1774/..]]', 'AFT 1774'],
 		['[[1774|1774/1779]]', 'BET 1774 AND 1779'],
 		['[[1774-10-10|../10.10.1774]]', 'BEF 10 OCT 1774'],
+		// GEDCOM-7-Anzeige (seit #1): unverändert
+		['[[1774-10-10|ABT 10 OCT 1774]]', 'ABT 10 OCT 1774'],
+		['[[1887|BEF 1887]]', 'BEF 1887'],
+		['[[1774|EST 1774]]', 'EST 1774'],
+		['[[1901|CAL 1901]]', 'CAL 1901'],
+		['[[1636|FROM 1636 TO 1950]]', 'FROM 1636 TO 1950'],
+		['[[1820|BET 1820 AND 1830]]', 'BET 1820 AND 1830'],
+		['[[2026-04-13]]', '13 APR 2026'],
 	])('%s → %s', (raw, expected) => {
 		expect(dateLinkToGedcom(raw)).toBe(expected);
 	});

@@ -19,19 +19,18 @@ import { AtheneZeitleisteView, ZEITLEISTE_VIEW_TYPE } from './bases/ZeitleisteVi
 
 /** Public API exposed on window.athene — usable from DataView JS blocks. */
 export interface AtheneApi {
-	/** Parse an EDTF string into an AtheneDate. Returns null for invalid input. */
+	/** Parse a GEDCOM 7 date value ("ABT 1774") or an EDTF string ("1774~"). Returns null for invalid input. */
 	parseDate(str: string, qualifiers?: DateQualifier[]): AtheneDate | null;
 	AtheneDate: typeof AtheneDate;
 	/**
 	 * Calculate age between two ISO/EDTF date strings (YYYY, YYYY-MM, YYYY-MM-DD).
 	 * Returns "40" (years), "13m" (months < 24), "40d" (days < 62), or null.
-	 * Pass qualifier '~' or '?' to mark the result as approximate/uncertain.
+	 * Dates may be GEDCOM 7 or EDTF. Pass qualifier '~', 'ABT', 'EST', 'CAL' (→ "~40") or '?' (→ "40?").
 	 *
 	 * Usage in DataView:
 	 *   const birthIso = dv.page(ctx.Geburt)?.Datum?.fileName?.();
 	 *   const eventIso = dv.array(ev.Datum)[0]?.fileName?.();
-	 *   const qualifier = dv.array(ev.Datum)[0]?.display?.includes('~') ? '~'
-	 *                   : dv.array(ev.Datum)[0]?.display?.includes('?') ? '?' : undefined;
+	 *   const qualifier = dv.array(ev.Datum)[0]?.display?.split(' ')[0]; // "ABT", "EST", …
 	 *   const age = window.athene?.calculateAge(birthIso, eventIso, qualifier);
 	 */
 	calculateAge(birthDateStr: string, eventDateStr: string, qualifier?: string): string | null;
@@ -71,7 +70,7 @@ export default class AtheneGenealogyPlugin extends Plugin {
 
 		// Expose public API globally so DataView JS blocks can use it without importing
 		window.athene = {
-			parseDate: (str, qualifiers) => AtheneDate.parse(str, qualifiers),
+			parseDate: (str, qualifiers) => AtheneDate.parseAny(str, qualifiers),
 			AtheneDate,
 			calculateAge: (birthDateStr, eventDateStr, qualifier) =>
 				AtheneDate.calculateAge(birthDateStr, eventDateStr, qualifier),

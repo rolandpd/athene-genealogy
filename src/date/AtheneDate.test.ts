@@ -335,3 +335,64 @@ describe('AtheneDate accessors', () => {
 		expect(String(d)).toBe(d.toDisplay());
 	});
 });
+
+// ── parseGedcom() (GEDCOM 7, Anzeige der Datumslinks seit #1) ─────────────────
+
+describe('AtheneDate.parseGedcom', () => {
+	it.each([
+		['8 MAR 1837', '1837-03-08', '8. März 1837', '08.03.1837'],
+		['JUN 1747', '1747-06', 'Juni 1747', '06.1747'],
+		['1774', '1774', '1774', '1774'],
+		['ABT 1774', '1774', 'ca. 1774', 'ca. 1774'],
+		['EST 1774', '1774', 'gesch. 1774', 'gesch. 1774'],
+		['CAL 1901', '1901', 'ber. 1901', 'ber. 1901'],
+		['ABT 30 DEC 2005', '2005-12-30', 'ca. 30. Dez. 2005', 'ca. 30.12.2005'],
+		['BEF 1887', '1887', 'vor 1887', 'vor 1887'],
+		['BEF 23 OCT 1943', '1943-10-23', 'vor 23. Okt. 1943', 'vor 23.10.1943'],
+		['AFT 1737', '1737', 'nach 1737', 'nach 1737'],
+		['BET 1820 AND 1830', '1820', 'zw. 1820 und 1830', 'zw. 1820 und 1830'],
+		['FROM 1636 TO 1950', '1636', '1636–1950', '1636–1950'],
+		['FROM 4 SEP 1989 TO 20 DEC 2023', '1989-09-04', '4. Sep. 1989–20. Dez. 2023', '04.09.1989–20.12.2023'],
+		['FROM 1900', '1900', 'ab 1900', 'ab 1900'],
+		['TO 1900', '1900', 'bis 1900', 'bis 1900'],
+	])('%s', (value, start, long, short) => {
+		const d = AtheneDate.parseGedcom(value);
+		expect(d).not.toBeNull();
+		expect(d!.startIso).toBe(start);
+		expect(d!.toDisplay()).toBe(long);
+		expect(d!.toDisplay('short')).toBe(short);
+		expect(d!.toGedcom55()).toBe(value);
+		expect(d!.toGedcom7()).toBe(value);
+		expect(d!.gedcomValue).toBe(value);
+	});
+
+	it('setzt die Qualifier', () => {
+		expect(AtheneDate.parseGedcom('ABT 1774')!.hasQualifier('APPROXIMATE')).toBe(true);
+		expect(AtheneDate.parseGedcom('EST 1774')!.hasQualifier('ESTIMATED')).toBe(true);
+		expect(AtheneDate.parseGedcom('CAL 1774')!.hasQualifier('CALCULATED')).toBe(true);
+		expect(AtheneDate.parseGedcom('BEF 1774')!.hasQualifier('BEFORE')).toBe(true);
+		expect(AtheneDate.parseGedcom('AFT 1774')!.hasQualifier('AFTER')).toBe(true);
+		expect(AtheneDate.parseGedcom('BET 1774 AND 1779')!.isInterval).toBe(true);
+	});
+
+	it('sortiert geschätzte Jahre in die Jahresmitte, BEF an den Anfang', () => {
+		expect(AtheneDate.parseGedcom('EST 1774')!.toSortKey()).toBe('1774-07-02');
+		expect(AtheneDate.parseGedcom('BEF 1774')!.toSortKey()).toBe('1774-01-01');
+	});
+
+	it.each(['', 'abt 1774', 'BEF EST 1804', '32 MAR 1837', '8 MRZ 1837', '8 1837', '25.04.1996', '1774~', 'BET 1820', 'Sommer 1681'])(
+		'lehnt "%s" ab', value => {
+			expect(AtheneDate.parseGedcom(value)).toBeNull();
+		});
+
+	it('parseAny liest GEDCOM 7 und EDTF', () => {
+		expect(AtheneDate.parseAny('ABT 1774')!.hasQualifier('APPROXIMATE')).toBe(true);
+		expect(AtheneDate.parseAny('1774~')!.hasQualifier('APPROXIMATE')).toBe(true);
+		expect(AtheneDate.parseAny('1897-06-23')!.isoDate).toBe('1897-06-23');
+	});
+
+	it('calculateAge versteht GEDCOM-Daten', () => {
+		expect(AtheneDate.calculateAge('8 MAR 1837', '10 MAR 1877')).toBe('40');
+		expect(AtheneDate.calculateAge('EST 1837', '1877', 'EST')).toBe('~40');
+	});
+});

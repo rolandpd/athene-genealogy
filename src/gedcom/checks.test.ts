@@ -24,6 +24,16 @@ describe('normalizeEventType', () => {
 });
 
 describe('checkDateLink', () => {
+	it('prüft GEDCOM-7-Anzeigen', () => {
+		expect(checkDateLink('[[1874-09-25|25 SEP 1874]]')).toBeNull();
+		expect(checkDateLink('[[1887|BEF 1887]]')).toBeNull();
+		expect(checkDateLink('[[1636|FROM 1636 TO 1950]]')).toBeNull();
+		expect(checkDateLink('[[1944-06|ABT JUN 1944]]')).toBeNull();
+		expect(checkDateLink('[[1995-03-11|11 MAR 1955]]')).toBe('mismatch');
+		expect(checkDateLink('[[1886-05|11 MAY 1886]]')).toBe('coarse');
+		expect(checkDateLink('[[1804|BEF EST 1804]]')).toBe('unreadable');
+		expect(checkDateLink('[[1712-02-20|20 XYZ 1712]]')).toBe('unreadable');
+	});
 	it('akzeptiert übereinstimmende Links', () => {
 		expect(checkDateLink('[[1874-09-25|25.09.1874]]')).toBeNull();
 		expect(checkDateLink('[[1944-06|06.1944~]]')).toBeNull();

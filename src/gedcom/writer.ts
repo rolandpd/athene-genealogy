@@ -1,4 +1,5 @@
-import { AtheneDate } from '../date/AtheneDate';
+import type { AtheneDate } from '../date/AtheneDate';
+import { dateFromLink } from '../date/dateLink';
 import { type CheckResult, isPrivate, pairKey } from './checks';
 import { type EventTypeDef, type VaultCitation, type VaultEvent, type VaultPerson, linkText, parseWikilink } from './model';
 
@@ -73,45 +74,17 @@ const clip = (s: string | undefined, max = 200) => {
 	return plain.length > max ? plain.slice(0, max - 1) + '…' : plain;
 };
 
-const MONTHS: Record<string, string> = {
-	jan: '01', feb: '02', mär: '03', mar: '03', apr: '04', mai: '05', may: '05', jun: '06',
-	jul: '07', aug: '08', sep: '09', okt: '10', oct: '10', nov: '11', dez: '12', dec: '12',
-};
 const GEDCOM_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-/** Ein Datum aus der Anzeige in ISO-Form: "10.10.1774" → "1774-10-10", "Nov. 1774" → "1774-11". */
-function displayPartToIso(part: string): string | undefined {
-	const s = part.trim();
-	let m: RegExpMatchArray | null;
-	if ((m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/))) return `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
-	if ((m = s.match(/^(\d{1,2})\.(\d{4})$/))) return `${m[2]}-${m[1]!.padStart(2, '0')}`;
-	if ((m = s.match(/^([A-Za-zÄÖÜäöü]{3})[a-zäöü]*\.?\s*(\d{4})$/))) {
-		const mo = MONTHS[m[1]!.toLowerCase()];
-		return mo ? `${m[2]}-${mo}` : undefined;
-	}
-	if (/^\d{4}(-\d{2}){0,2}$/.test(s)) return s;
-	return undefined;
+/** Datum eines Datumslinks ("[[ISO|Anzeige]]"), GEDCOM-7- oder alte Anzeige. */
+function dateOfLink(raw: string | undefined): AtheneDate | null {
+	const link = parseWikilink(raw);
+	return link ? dateFromLink(link.target, link.display) : null;
 }
 
-/**
- * Datumslink → EDTF. Das Linkziel liefert das Datum, die Anzeige die Qualifikation:
- * "[[1774|1774~]]" → "1774~", "[[1774|../1774]]" → "../1774", "[[1774|1774/1779]]" → "1774/1779".
- */
-export function dateLinkToEdtf(raw: string | undefined): string | undefined {
-	const link = parseWikilink(raw);
-	if (!link || !/^\d{4}(-\d{2}){0,2}$/.test(link.target)) return undefined;
-	const target = link.target;
-	const display = (link.display ?? target).trim();
-	const q = display.includes('~') && display.includes('?') ? '%' : display.includes('~') ? '~' : display.includes('?') ? '?' : '';
-	const clean = display.replace(/[~?%]/g, '').trim();
-	if (clean.startsWith('../') || /^vor\s/i.test(clean)) return `../${displayPartToIso(clean.replace(/^(\.\.\/|vor\s+)/i, '')) ?? target}${q}`;
-	if (clean.endsWith('/..') || /^nach\s/i.test(clean)) return `${displayPartToIso(clean.replace(/(\/\.\.$|^nach\s+)/i, '')) ?? target}${q}/..`;
-	const parts = clean.split('/');
-	if (parts.length === 2) {
-		const [a, b] = parts.map(displayPartToIso);
-		if (a && b) return `${a}${q}/${b}${q}`;
-	}
-	return `${target}${q}`;
+/** Sortierschlüssel eines Datumslinks (YYYY-MM-DD). */
+export function dateLinkSortKey(raw: string | undefined): string | undefined {
+	return dateOfLink(raw)?.toSortKey();
 }
 
 /**
@@ -128,11 +101,9 @@ export function citationText(cit: VaultCitation | undefined, eventNote: string |
 	return parts.length ? parts.join(' ') : undefined;
 }
 
-/** Datumslink → GEDCOM 5.5.1, z. B. "ABT 1774", "BEF 10 OCT 1774". */
+/** Datumslink → GEDCOM, z. B. "ABT 1774", "BEF 10 OCT 1774". GEDCOM-7-Anzeigen gehen unverändert durch. */
 export function dateLinkToGedcom(raw: string | undefined): string | undefined {
-	const edtf = dateLinkToEdtf(raw);
-	if (!edtf) return undefined;
-	return AtheneDate.parse(edtf)?.toGedcom55() ?? AtheneDate.parse(edtf.replace(/[~?%]/g, ''))?.toGedcom55();
+	return dateOfLink(raw)?.toGedcom55();
 }
 
 /** "Wiedenbauer, Maria Anna I0301" → { given: "Maria Anna", surname: "Wiedenbauer" } */
@@ -372,7 +343,7 @@ export function writeGedcom(r: CheckResult, opts: WriterOptions): WriterResult {
 
 		const events = (eventsOf.get(p.path) ?? []).slice().sort((a, b) =>
 			tagRank(typeDef(a)!.gedcom) - tagRank(typeDef(b)!.gedcom)
-			|| (dateLinkToEdtf(a.date) ?? '').localeCompare(dateLinkToEdtf(b.date) ?? ''));
+			|| (dateLinkSortKey(a.date) ?? '').localeCompare(dateLinkSortKey(b.date) ?? ''));
 		let hasDeath = false;
 		for (const e of events) {
 			const def = typeDef(e)!;
