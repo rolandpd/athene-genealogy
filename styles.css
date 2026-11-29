@@ -46,6 +46,16 @@
 	color: var(--text-normal) !important;
 }
 
+/* Kurzanzeige: ein Datum bricht nie in sich um, nur vor "‥" bzw. "–" */
+.athene-date-part {
+	white-space: nowrap;
+}
+
+/* EST/CAL: von uns abgeleitet */
+.athene-date-derived {
+	font-style: italic;
+}
+
 /* ── NewEntityModal ─────────────────────────────────────────────────────────── */
 
 .athene-filename-input {

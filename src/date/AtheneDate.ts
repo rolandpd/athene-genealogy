@@ -42,7 +42,7 @@ function parseEdtfParts(edtfStr: string): { year: number; month: number; day: nu
 }
 
 /** GEDCOM date "8 MAR 1837" / "MAR 1837" / "1837" → ISO "1837-03-08" / "1837-03" / "1837", else null. */
-function gedcomDateToIso(s: string): string | null {
+export function gedcomDateToIso(s: string): string | null {
   const m = s.trim().match(/^(?:(\d{1,2}) )?(?:([A-Z]{3}) )?(\d{3,4})$/);
   if (!m) return null;
   const year = m[3]!.padStart(4, '0');
