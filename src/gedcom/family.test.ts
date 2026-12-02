@@ -69,7 +69,7 @@ describe('Zuordnung über xrefs', () => {
 	it('ordnet eine Person über S-ID:GEDBAS-ID zu', () => {
 		const p = person('Personen/Mayr, Maria Theresia I0085.md', { xrefs: ['S00239:1449005733'] });
 		const model: VaultModel = { persons: new Map([[p.path, p]]), events: [], families: [] };
-		const [m] = matchReference(model, buildRelations(model), [{ xref: 'I1449005733', name: 'Maria Theresia /Klimm/', deleted: false }], 'S00239');
+		const [m] = matchReference(model, buildRelations(model), [{ xref: 'I1449005733', name: 'Maria Theresia /Klimm/', uids: [], deleted: false }], 'S00239');
 		expect(m).toMatchObject({ person: p.path, via: 'xref' });
 	});
 });

@@ -28,7 +28,7 @@ export function readGedcomIndividuals(text: string): GedcomIndividual[] {
 		if (level === 0) {
 			finish();
 			baptismDate = undefined;
-			cur = tag === 'INDI' && xref ? { xref: xref.slice(1, -1), deleted: false } : null;
+			cur = tag === 'INDI' && xref ? { xref: xref.slice(1, -1), uids: [], deleted: false } : null;
 			if (cur) result.push(cur);
 			continue;
 		}
@@ -36,7 +36,11 @@ export function readGedcomIndividuals(text: string): GedcomIndividual[] {
 		if (level === 1) {
 			ctx = tag;
 			if (tag === 'NAME' && !cur.name) cur.name = value;
-			else if (tag === '_UID') cur.uid = value.toLowerCase();
+			else if (tag === '_UID' && value) {
+				const uid = value.toLowerCase();
+				if (!cur.uids.includes(uid)) cur.uids.push(uid);
+				cur.uid ??= uid;
+			}
 			else if (tag === 'NOTE' && /Datenschutzgr/i.test(value)) cur.deleted = true;
 		} else if (level === 2 && tag === 'DATE') {
 			if (ctx === 'BIRT' && !cur.birthDate) cur.birthDate = value;

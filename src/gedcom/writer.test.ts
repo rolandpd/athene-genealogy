@@ -55,7 +55,7 @@ describe('writeGedcom', () => {
 	const ev = (path: string, type: string, persons: string[], date: string | undefined, extra: Partial<VaultEvent> = {}): VaultEvent => ({ path, basename: path, type, persons, date, ...extra });
 	const model: VaultModel = {
 		persons: new Map([
-			[v, person(v, { id: 'I0001', sex: 'M', uuid: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' })],
+			[v, person(v, { id: 'I0001', sex: 'M', uuid: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', xrefs: ['S00239:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'S00286:EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE'] })],
 			[m, person(m, { id: 'I0002', sex: 'F', uuid: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' })],
 			[k, person(k, { id: 'I0003', sex: 'M', uuid: 'cccccccccccccccccccccccccccccccccccc' })],
 			[priv, person(priv, { id: 'I0004', sex: 'F', privacy: '[[Privat]]', kekule: false })],
@@ -86,6 +86,10 @@ describe('writeGedcom', () => {
 		expect(readGedcomIndividuals(text).map(i => i.uid)).toEqual([
 			'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'cccccccccccccccccccccccccccccccccccc',
 		]);
+	});
+
+	it('schreibt weitere UIDs aus xrefs, jede nur einmal', () => {
+		expect(readGedcomIndividuals(text)[0]?.uids).toEqual(['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee']);
 	});
 
 	it('schreibt Familien mit Kind, Heirat und UID', () => {

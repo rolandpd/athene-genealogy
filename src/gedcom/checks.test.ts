@@ -304,3 +304,49 @@ describe('Namen aus dem Dateinamen', () => {
 		expect(runChecks(m, OPTS).badNames).toEqual(['Kepeler Barbara I0522.md']);
 	});
 });
+
+describe('Mehrere UIDs (zusammengelegte Personen, fremde Datenbanken)', () => {
+	const own = '65c8efc6758b46fda967a27a5e395d9fe401';
+	const old = '8d9e190655a84a74920bcd3d4416e3776055';
+	const anita = '21BB99D1FA5F4D638C22D981960A4FB4FAFB';
+	const anich = '1FEB25D4AF2844FAACC437C0B05DED148D68';
+	const barbara = () => person('Schmid, Barbara I0729.md', {
+		kekule: true, uuid: own, xrefs: [`S00239:${own}`, `S00286:${anita}`, `S00239:${old}`],
+	});
+	const matthias = () => person('Anich, Matthias I0730.md', { kekule: true, uuid: anich, xrefs: [`S00286:${anich}`] });
+
+	it('ordnet vor dem Upload auch die alte Referenzperson über eine UID aus xrefs zu', () => {
+		const ged = ['0 @I1@ INDI', '1 NAME Barbara /Saumweber/', `1 _UID ${own}`,
+			'0 @I2@ INDI', '1 NAME Maria /Arich/', `1 _UID ${old}`].join('\n');
+		const r = runChecks(model([barbara()], []), { ...OPTS, referenceSource: 'S00239' }, readGedcomIndividuals(ged));
+		expect(r.reference?.matches.map(m => [m.person, m.via])).toEqual([
+			['Schmid, Barbara I0729.md', 'uid'], ['Schmid, Barbara I0729.md', 'uid'],
+		]);
+		expect(r.reference?.missingRef).toEqual([]);
+		expect(planXrefUpdates(r, 'S00239')).toEqual([]);
+	});
+
+	it('liest alle _UID einer Referenzperson', () => {
+		const ged = ['0 @I1@ INDI', `1 _UID ${own}`, `1 _UID ${anita}`, `1 _UID ${old}`].join('\n');
+		expect(readGedcomIndividuals(ged)[0]).toMatchObject({ uid: own, uids: [own, anita.toLowerCase(), old] });
+	});
+
+	it('behält im Abgleich weitere eigene UIDs, macht fremde nicht zu Referenz-Einträgen und ergänzt die uuid', () => {
+		const ged = ['0 @I1@ INDI', `1 _UID ${own}`, `1 _UID ${anita}`, `1 _UID ${old}`,
+			'0 @I2@ INDI', `1 _UID ${anich}`].join('\n');
+		const r = runChecks(model([barbara(), matthias()], []), { ...OPTS, referenceSource: 'S00239' }, readGedcomIndividuals(ged));
+		expect(planXrefUpdates(r, 'S00239')).toEqual([
+			{ path: 'Anich, Matthias I0730.md', xrefs: [`S00286:${anich}`, `S00239:${anich.toLowerCase()}`], previous: undefined },
+		]);
+		expect(r.reference?.missingRef.map(m => m.person)).toEqual(['Anich, Matthias I0730.md']);
+	});
+
+	it('entfernt eine weitere UID erst, wenn die Referenz sie nicht mehr führt', () => {
+		const ged = ['0 @I1@ INDI', `1 _UID ${own}`, `1 _UID ${anita}`].join('\n');
+		const r = runChecks(model([barbara()], []), { ...OPTS, referenceSource: 'S00239' }, readGedcomIndividuals(ged));
+		expect(planXrefUpdates(r, 'S00239')).toEqual([
+			{ path: 'Schmid, Barbara I0729.md', xrefs: [`S00286:${anita}`, `S00239:${own}`], previous: `S00239:${old}` },
+		]);
+	});
+});
+

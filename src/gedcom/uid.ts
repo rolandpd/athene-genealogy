@@ -32,3 +32,19 @@ export function createUid(random: (bytes: Uint8Array) => Uint8Array = b => crypt
 export function isValidUid(value: unknown): value is string {
 	return typeof value === 'string' && /^[0-9a-f]{32}([0-9a-f]{4})?$/i.test(value.trim());
 }
+
+/**
+ * Alle UIDs einer Person, klein geschrieben und ohne Dubletten: zuerst `uuid`, dann jeder
+ * `xrefs`-Wert ("SNNNNN:<wert>"), der eine gültige UID ist – z. B. eine ältere eigene UID
+ * oder die UID derselben Person in einer fremden GEDBAS-Datenbank.
+ */
+export function personUids(p: { uuid?: string; xrefs: string[] }): string[] {
+	const values = [p.uuid, ...p.xrefs.map(x => x.slice(x.indexOf(':') + 1))];
+	const out: string[] = [];
+	for (const v of values) {
+		if (!isValidUid(v)) continue;
+		const uid = v.trim().toLowerCase();
+		if (!out.includes(uid)) out.push(uid);
+	}
+	return out;
+}

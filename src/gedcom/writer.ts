@@ -1,6 +1,7 @@
 import type { AtheneDate } from '../date/AtheneDate';
 import { dateFromLink } from '../date/dateLink';
 import { type CheckResult, isPrivate, pairKey } from './checks';
+import { personUids } from './uid';
 import { type EventTypeDef, type VaultCitation, type VaultEvent, type VaultPerson, linkText, parseWikilink } from './model';
 
 /**
@@ -389,7 +390,7 @@ export function writeGedcom(r: CheckResult, opts: WriterOptions): WriterResult {
 		}
 		const reli = religionOf.get(p.path);
 		if (reli) out.push(line(1, 'RELI', reli));
-		if (p.uuid) out.push(line(1, '_UID', p.uuid.toLowerCase()));
+		for (const uid of personUids(p)) out.push(line(1, '_UID', uid));
 		for (const c of famc.get(p.path) ?? []) out.push(line(1, 'FAMC', c.xref), line(2, 'PEDI', c.pedi));
 		for (const f of fams.get(p.path) ?? []) out.push(line(1, 'FAMS', f));
 	}

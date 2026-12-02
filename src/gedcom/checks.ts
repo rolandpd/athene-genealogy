@@ -1,7 +1,7 @@
 import { AtheneDate } from '../date/AtheneDate';
 import { isGedcomDisplay } from '../date/dateLink';
 import { type GedcomIndividual, type VaultEvent, type VaultModel, parseWikilink, yearOfDateLink } from './model';
-import { isValidUid } from './uid';
+import { isValidUid, personUids } from './uid';
 
 export interface CheckOptions {
 	/** Aktuelles Jahr (für die Lebend-Regel) */
@@ -22,6 +22,12 @@ export interface CheckOptions {
  */
 export function referenceXref(source: string, g: { xref: string; uid?: string }): string {
 	return `${source}:${g.uid ?? g.xref.replace(/^I/, '')}`;
+}
+
+/** Hat die Person für diese Referenzperson schon einen Eintrag (eine ihrer UIDs, sonst die XREF)? */
+export function hasReferenceXref(xrefs: string[], source: string, g: { xref: string; uid?: string; uids: string[] }): boolean {
+	const wanted = (g.uids.length ? g.uids.map(u => `${source}:${u}`) : [referenceXref(source, g)]).map(x => x.toLowerCase());
+	return xrefs.some(x => wanted.includes(x.toLowerCase()));
 }
 
 export const BIRTH_TYPES = ['Geburt', 'Taufe'];
@@ -124,14 +130,14 @@ export function matchReference(model: VaultModel, rel: Relations, individuals: G
 	const byXref = new Map<string, string>();
 	const byName = new Map<string, string[]>();
 	for (const p of model.persons.values()) {
-		if (p.uuid) byUid.set(p.uuid.toLowerCase(), p.path);
+		for (const uid of personUids(p)) if (!byUid.has(uid)) byUid.set(uid, p.path);
 		for (const x of p.xrefs) byXref.set(x, p.path);
 		const key = nameKey(p.basename);
 		byName.set(key, [...(byName.get(key) ?? []), p.path]);
 	}
 
 	const matches: ReferenceMatch[] = individuals.filter(g => !g.deleted).map(g => {
-		const uidHit = g.uid ? byUid.get(g.uid) : undefined;
+		const uidHit = g.uids.map(u => byUid.get(u)).find(Boolean);
 		if (uidHit) return { individual: g, person: uidHit, via: 'uid' as const, candidates: [uidHit] };
 		const xrefHit = source ? byXref.get(referenceXref(source, g)) : undefined;
 		if (xrefHit) return { individual: g, person: xrefHit, via: 'xref' as const, candidates: [xrefHit] };
@@ -485,10 +491,9 @@ export function checkUids(model: VaultModel): { duplicateUids: string[][]; inval
 	const byUid = new Map<string, string[]>();
 	const invalidUids: string[] = [];
 	for (const p of model.persons.values()) {
-		if (!p.uuid) continue;
-		if (!isValidUid(p.uuid)) invalidUids.push(p.path);
-		const key = p.uuid.toLowerCase();
-		byUid.set(key, [...(byUid.get(key) ?? []), p.path]);
+		if (p.uuid && !isValidUid(p.uuid)) invalidUids.push(p.path);
+		// uuid und UIDs aus xrefs: dieselbe UID bei zwei Personen = Dublette
+		for (const key of personUids(p)) byUid.set(key, [...(byUid.get(key) ?? []), p.path]);
 	}
 	return { duplicateUids: [...byUid.values()].filter(v => v.length > 1), invalidUids };
 }
@@ -553,7 +558,7 @@ export function runChecks(model: VaultModel, opts: CheckOptions, reference?: Ged
 			dropped: referenced.filter(p => !scope.included.has(p) && !living.has(p) && !privacy.has(p)),
 			removedByPrivacy: referenced.filter(p => privacy.has(p)),
 			missingRef: opts.referenceSource
-				? matches.filter(m => m.person && !model.persons.get(m.person)?.xrefs.includes(referenceXref(opts.referenceSource!, m.individual)))
+				? matches.filter(m => m.person && !hasReferenceXref(model.persons.get(m.person)?.xrefs ?? [], opts.referenceSource!, m.individual))
 				: [],
 			staleRef: opts.referenceSource
 				? [...model.persons.values()]

@@ -24,12 +24,13 @@ export async function exportGedcom(app: App, settings: AthenePluginSettings, ver
 		submitter: settings.gedcomSubmitter,
 	});
 
-	// Gegenprobe: jede GEDBAS-Person (außer Datenschutz/Lebend-Regel) muss mit ihrer UID wieder im Export stehen
-	const exportedUids = new Set(readGedcomIndividuals(text).map(i => i.uid).filter(Boolean));
+	// Gegenprobe: jede GEDBAS-Person (außer Datenschutz/Lebend-Regel) muss mit allen ihren UIDs wieder im Export stehen
+	const exportedUids = new Set(readGedcomIndividuals(text).flatMap(i => i.uids));
 	const lost = (result.reference?.matches ?? []).filter(m => {
 		if (!m.person || !result.scope.included.has(m.person)) return false;
-		const uid = result.model.persons.get(m.person)?.uuid?.toLowerCase();
-		return !uid || !exportedUids.has(uid);
+		const own = result.model.persons.get(m.person)?.uuid?.toLowerCase();
+		const uids = m.individual.uids.length ? m.individual.uids : own ? [own] : [];
+		return !uids.length || uids.some(u => !exportedUids.has(u));
 	});
 
 	const folder = normalizePath(settings.gedcomExportFolder || '/');

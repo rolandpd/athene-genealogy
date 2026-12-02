@@ -232,7 +232,7 @@ function uids({ r, link, list, sortByName, todo }: Ctx): string[] {
 	const out = [`## UIDs (${r.withoutUuid.length + r.duplicateUids.length + r.invalidUids.length})`, ''];
 	out.push(`### Doppelt oder ungültig (${r.duplicateUids.length + r.invalidUids.length})`, '');
 	out.push(list([
-		...r.duplicateUids.map(g => `${todo}Gleiche \`uuid\`: ${sortByName(g).map(link).join(', ')}`),
+		...r.duplicateUids.map(g => `${todo}Gleiche UID (in \`uuid\` oder \`xrefs\`): ${sortByName(g).map(link).join(', ')}`),
 		...r.invalidUids.map(p => `${todo}Ungültige \`uuid\`: ${link(p)}`),
 	]));
 	out.push(`### Im Umfang ohne \`uuid\` (${r.withoutUuid.length})`, '');

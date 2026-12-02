@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createUid, isValidUid, uidChecksum } from './uid';
+import { createUid, isValidUid, personUids, uidChecksum } from './uid';
 import { checkUids } from './checks';
 import type { VaultModel, VaultPerson } from './model';
 
@@ -37,5 +37,43 @@ describe('UID', () => {
 			families: [],
 		};
 		expect(checkUids(model)).toEqual({ duplicateUids: [['a', 'b']], invalidUids: ['c'] });
+	});
+
+	it('findet dieselbe UID in uuid und xrefs zweier Personen', () => {
+		const anita = '1FEB25D4AF2844FAACC437C0B05DED148D68';
+		const model: VaultModel = {
+			persons: new Map<string, VaultPerson>([
+				['a', { path: 'a', basename: 'a', kekule: false, xrefs: [], uuid: anita.toLowerCase() }],
+				['b', { path: 'b', basename: 'b', kekule: false, xrefs: [`S00286:${anita}`], uuid: 'df1621d5fa7d9408553ade253ce269184089' }],
+				['c', { path: 'c', basename: 'c', kekule: false, xrefs: [`S00239:${anita.toLowerCase()}`, `S00286:${anita}`], uuid: anita }],
+			]),
+			events: [],
+			families: [],
+		};
+		expect(checkUids(model).duplicateUids).toEqual([['a', 'b', 'c']]);
+	});
+});
+
+describe('personUids', () => {
+	it('sammelt uuid und UIDs aus xrefs, klein und ohne Dubletten', () => {
+		expect(personUids({
+			uuid: '65c8efc6758b46fda967a27a5e395d9fe401',
+			xrefs: [
+				'S00239:65c8efc6758b46fda967a27a5e395d9fe401',
+				'S00286:21BB99D1FA5F4D638C22D981960A4FB4FAFB',
+				'S00239:8d9e190655a84a74920bcd3d4416e3776055',
+				'S00239:1482398462',
+				'S00010:http://gov.genealogy.net/BEHGEN_W8871',
+			],
+		})).toEqual([
+			'65c8efc6758b46fda967a27a5e395d9fe401',
+			'21bb99d1fa5f4d638c22d981960a4fb4fafb',
+			'8d9e190655a84a74920bcd3d4416e3776055',
+		]);
+	});
+
+	it('zählt eine übernommene fremde UID nur einmal', () => {
+		const uid = '1FEB25D4AF2844FAACC437C0B05DED148D68';
+		expect(personUids({ uuid: uid, xrefs: [`S00286:${uid}`, `S00239:${uid.toLowerCase()}`] })).toEqual([uid.toLowerCase()]);
 	});
 });

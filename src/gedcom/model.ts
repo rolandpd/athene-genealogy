@@ -157,7 +157,10 @@ export interface VaultModel {
 export interface GedcomIndividual {
 	/** XREF ohne @, z. B. "I1449005466" */
 	xref: string;
+	/** erste `_UID` */
 	uid?: string;
+	/** alle `_UID` (GEDCOM 7 erlaubt mehrere), klein geschrieben */
+	uids: string[];
 	/** NAME-Wert, z. B. "Anna Maria /Baumann/" */
 	name?: string;
 	/** Erstes Datum aus BIRT, sonst CHR/BAPM */
