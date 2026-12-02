@@ -1,6 +1,7 @@
 import type { AtheneDate } from '../date/AtheneDate';
 import { dateFromLink } from '../date/dateLink';
 import { type CheckResult, isPrivate, pairKey } from './checks';
+import type { GedcomHeader } from './header';
 import { personUids } from './uid';
 import { type EventTypeDef, type VaultCitation, type VaultEvent, type VaultPerson, linkText, parseWikilink } from './model';
 
@@ -19,6 +20,8 @@ export interface WriterOptions {
 	version: string;
 	/** Name des Einsenders, leer = ohne SUBM-Namen */
 	submitter?: string;
+	/** Kopfdaten der Datenbank (HEAD.NOTE, HEAD.COPR, SUBM.WWW) */
+	header?: GedcomHeader;
 	/** `FACT` als `EVEN` schreiben, weil GEDBAS `FACT` nicht anzeigt (Standard: true) */
 	factAsEven?: boolean;
 }
@@ -135,7 +138,7 @@ const xrefOf = (id: string | undefined, fallback: string) => `@${(id ?? fallback
  * 255 Bytes überschreitet (UTF-8: Umlaute zählen doppelt). Geteilt wird nie an einem Leerzeichen,
  * weil CONC-Teile ohne Trennzeichen aneinandergehängt werden.
  */
-export const line = (level: number, tag: string, value?: string): string => {
+export const line = (level: number, tag: string, value?: string, concLevel = level + 1): string => {
 	if (!value) return `${level} ${tag}`;
 	const bytes = (s: string) => new TextEncoder().encode(s).length;
 	const MAX = 240;
@@ -150,11 +153,15 @@ export const line = (level: number, tag: string, value?: string): string => {
 		while (cut > 1 && (rest[cut - 1] === ' ' || rest[cut] === ' ')) cut--;
 		parts.push(prefix + rest.slice(0, cut));
 		rest = rest.slice(cut);
-		prefix = `${level + 1} CONC `;
+		prefix = `${concLevel} CONC `;
 	}
 	parts.push(prefix + rest);
 	return parts.join('\r\n');
 };
+/** Mehrzeiliger Wert: Zeilenumbrüche als CONT, lange Zeilen mit CONC (beide eine Ebene tiefer). */
+export const textLines = (level: number, tag: string, value: string): string =>
+	value.split(/\r?\n/).map((l, i) => (i === 0 ? line(level, tag, l) : line(level + 1, 'CONT', l, level + 1))).join('\r\n');
+
 /** Ereignisse, die per Datenschutz nicht veröffentlicht werden (Sensitiv, Privat) */
 const isHiddenEvent = (e: VaultEvent) => !!e.privacy && (/sensitiv/i.test(e.privacy) || isPrivate(e.privacy));
 
@@ -328,7 +335,10 @@ export function writeGedcom(r: CheckResult, opts: WriterOptions): WriterResult {
 	const out: string[] = [];
 	out.push('0 HEAD', '1 SOUR athene-genealogy', `2 VERS ${opts.version}`, '2 NAME athene-genealogy (Obsidian)');
 	out.push(`1 DATE ${gedcomToday(opts.created)}`, '1 SUBM @SUBM@', '1 GEDC', '2 VERS 5.5.1', '2 FORM LINEAGE-LINKED', '1 CHAR UTF-8', '1 LANG German');
+	if (opts.header?.copyright) out.push(line(1, 'COPR', opts.header.copyright));
+	if (opts.header?.note) out.push(textLines(1, 'NOTE', opts.header.note));
 	out.push('0 @SUBM@ SUBM', line(1, 'NAME', opts.submitter || 'athene-genealogy'));
+	if (opts.header?.www) out.push(line(1, 'WWW', opts.header.www));
 
 	for (const p of persons) {
 		const { given, surname } = nameParts(p.basename);

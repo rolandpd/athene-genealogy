@@ -77,7 +77,7 @@ describe('writeGedcom', () => {
 		]),
 	};
 	const r = runChecks(model, { currentYear: 2026, livingYears: 100 });
-	const { text, persons, families } = writeGedcom(r, { created: new Date(2026, 10, 17), version: '0.13.0', submitter: 'Test' });
+	const { text, persons, families } = writeGedcom(r, { created: new Date(2026, 10, 17), version: '0.13.0', submitter: 'Test', header: { note: 'Titel', copyright: 'CC BY 4.0', www: 'https://example.org' } });
 	const lines = text.split('\r\n');
 
 	it('schreibt Personen mit UID und lässt Privat aus', () => {
@@ -86,6 +86,11 @@ describe('writeGedcom', () => {
 		expect(readGedcomIndividuals(text).map(i => i.uid)).toEqual([
 			'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'cccccccccccccccccccccccccccccccccccc',
 		]);
+	});
+
+	it('schreibt die Kopfdaten in HEAD und SUBM', () => {
+		const at = lines.indexOf('1 LANG German');
+		expect(lines.slice(at, at + 6)).toEqual(['1 LANG German', '1 COPR CC BY 4.0', '1 NOTE Titel', '0 @SUBM@ SUBM', '1 NAME Test', '1 WWW https://example.org']);
 	});
 
 	it('schreibt weitere UIDs aus xrefs, jede nur einmal', () => {
