@@ -12,7 +12,11 @@ export async function syncReferenceXrefs(app: App, settings: AthenePluginSetting
 		new Notice(t('xrefSync.noSource'));
 		return;
 	}
-	const { result, hasReference } = await runVaultChecks(app, settings);
+	const { result, hasReference, ownExport } = await runVaultChecks(app, settings);
+	if (ownExport) {
+		new Notice(t('xrefSync.ownExport', { source }));
+		return;
+	}
 	if (!hasReference) return;
 	const updates = planXrefUpdates(result, source);
 	if (updates.length === 0) {

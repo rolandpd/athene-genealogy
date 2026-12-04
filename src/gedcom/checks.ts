@@ -13,6 +13,11 @@ export interface CheckOptions {
 	 * Personen mit `xrefs: [S00239:<XREF ohne I>]` werden direkt zugeordnet.
 	 */
 	referenceSource?: string;
+	/**
+	 * Referenz ist der letzte eigene Export statt eines GEDBAS-Reexports.
+	 * Dann werden die `xrefs` der Referenzquelle nicht abgeglichen: die `uuid` genügt.
+	 */
+	ownExport?: boolean;
 }
 
 /**
@@ -557,10 +562,10 @@ export function runChecks(model: VaultModel, opts: CheckOptions, reference?: Ged
 			matches,
 			dropped: referenced.filter(p => !scope.included.has(p) && !living.has(p) && !privacy.has(p)),
 			removedByPrivacy: referenced.filter(p => privacy.has(p)),
-			missingRef: opts.referenceSource
+			missingRef: opts.referenceSource && !opts.ownExport
 				? matches.filter(m => m.person && !hasReferenceXref(model.persons.get(m.person)?.xrefs ?? [], opts.referenceSource!, m.individual))
 				: [],
-			staleRef: opts.referenceSource
+			staleRef: opts.referenceSource && !opts.ownExport
 				? [...model.persons.values()]
 					.filter(p => !referenced.includes(p.path) && p.xrefs.some(x => x.startsWith(`${opts.referenceSource}:`)))
 					.map(p => p.path)

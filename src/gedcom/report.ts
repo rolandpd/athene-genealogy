@@ -5,6 +5,8 @@ export interface ReportMeta {
 	created: string;
 	/** Vault-Pfad der Referenz-GEDCOM, falls verwendet */
 	referencePath?: string;
+	/** Referenz ist der letzte eigene Export (kein GEDBAS-Reexport) */
+	ownExport?: boolean;
 	/** Quellen-ID der Referenzdatenbank für `xrefs`, z. B. "S00239" */
 	referenceSource?: string;
 	/** Basis-URL für GEDBAS-Personenseiten */
@@ -127,14 +129,16 @@ function renderSectionLines(section: CheckSection, c: Ctx): string[] {
 }
 
 function gedbas({ r, meta, link, list, sortByName, todo }: Ctx): string[] {
-	if (!r.reference) return ['## Abgleich mit GEDBAS', '', '_Keine Referenz-GEDCOM eingestellt._', ''];
+	if (!r.reference) return ['## Abgleich mit GEDBAS', '', meta.ownExport ? '_Noch kein eigener Export vorhanden._' : '_Keine Referenz-GEDCOM eingestellt._', ''];
 	const ref = r.reference;
 	const byUid = ref.matches.filter(m => m.via === 'uid').length;
 	const byXref = ref.matches.filter(m => m.via === 'xref').length;
 	const byName = ref.matches.filter(m => m.via === 'name').length;
 	const deleted = ref.individuals.filter(i => i.deleted).length;
 	const out: string[] = ['## Abgleich mit GEDBAS', ''];
-	out.push(`Referenz: \`${meta.referencePath ?? '?'}\`${meta.referenceSource ? ` (Quelle [[${meta.referenceSource}]])` : ''} mit ${ref.individuals.length} Personen, davon ${deleted} von GEDBAS aus Datenschutzgründen geleert.`);
+	out.push(meta.ownExport
+		? `Referenz: letzter eigener Export \`${meta.referencePath ?? '?'}\` mit ${ref.individuals.length} Personen. Entspricht dem Stand in GEDBAS, wenn er hochgeladen wurde (GEDBAS behält die UIDs).`
+		: `Referenz: \`${meta.referencePath ?? '?'}\`${meta.referenceSource ? ` (Quelle [[${meta.referenceSource}]])` : ''} mit ${ref.individuals.length} Personen, davon ${deleted} von GEDBAS aus Datenschutzgründen geleert.`);
 	out.push(`Zugeordnet: ${byUid} über die UID, ${byXref} über \`xrefs\`, ${byName} über Name und Geburtsjahr.`, '');
 
 	const open = ref.matches.filter(m => !m.person);
@@ -164,7 +168,7 @@ function gedbas({ r, meta, link, list, sortByName, todo }: Ctx): string[] {
 		out.push(list(sortByName(ref.removedByPrivacy).map(p => `${link(p)} (${String(r.model.persons.get(p)?.privacy ?? '')})`)));
 	}
 
-	if (meta.referenceSource) {
+	if (meta.referenceSource && !meta.ownExport) {
 		const changed = ref.missingRef.filter(m => r.model.persons.get(m.person!)?.xrefs.some(x => x.startsWith(`${meta.referenceSource}:`))).length;
 		out.push(`### \`xrefs\` nicht aktuell (${ref.missingRef.length + ref.staleRef.length})`, '');
 		out.push(`Kein Hindernis. ${ref.missingRef.length - changed} ohne Eintrag, ${changed} mit veraltetem Eintrag, ${ref.staleRef.length} mit Eintrag, aber nicht mehr in der Referenz. Das Command „Externe IDs aus der Referenz-GEDCOM übernehmen“ gleicht alle ab.`, '');

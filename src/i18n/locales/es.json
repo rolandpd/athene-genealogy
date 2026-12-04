@@ -89,7 +89,7 @@
       "heading": "GEDCOM",
       "reference": {
         "name": "GEDCOM de referencia",
-        "desc": "Archivo GEDCOM de la bóveda con el que se compara, p. ej. la última reexportación de una base de datos en línea. Dejar vacío para omitir la comparación.",
+        "desc": "Archivo GEDCOM de la bóveda con el que se compara, p. ej. una reexportación de una base de datos en línea. Dejar vacío para comparar con la última exportación propia.",
         "placeholder": "Export/reexport.ged"
       },
       "report": {
@@ -159,6 +159,7 @@
       "message": "{{count}} personas reciben el ID de referencia como xrefs ({{source}}): {{added}} nuevos, {{changed}} cambiados. Solo coincidencias por UID. Se eliminarán {{removed}} entradas (ya no están en la referencia).",
       "btnConfirm": "Adoptar"
     },
-    "done": "{{count}} personas actualizadas."
+    "done": "{{count}} personas actualizadas.",
+    "ownExport": "No es necesario: se compara con la exportación propia, basta el uuid (las entradas {{source}} en xrefs no se mantienen)."
   }
 }

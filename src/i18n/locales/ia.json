@@ -89,7 +89,7 @@
       "heading": "GEDCOM",
       "reference": {
         "name": "GEDCOM de referentia",
-        "desc": "File GEDCOM in le cofre pro le comparation, p. ex. le ultime reexportation de un base de datos in linea. Lassar vacue pro saltar le comparation.",
+        "desc": "File GEDCOM in le cofre pro le comparation, p. ex. un reexportation de un base de datos in linea. Lassar vacue pro comparar con le ultime exportation proprie.",
         "placeholder": "Export/reexport.ged"
       },
       "report": {
@@ -159,6 +159,7 @@
       "message": "{{count}} personas recipe le ID de referentia como xrefs ({{source}}): {{added}} nove, {{changed}} cambiate. Solmente per UID. {{removed}} entratas essera removite (non plus in le referentia).",
       "btnConfirm": "Adoptar"
     },
-    "done": "{{count}} personas actualisate."
+    "done": "{{count}} personas actualisate.",
+    "ownExport": "Non necessari: comparation con le exportation proprie, le uuid suffice (le entratas {{source}} in xrefs non es mantenite)."
   }
 }

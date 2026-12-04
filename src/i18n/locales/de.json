@@ -89,7 +89,7 @@
       "heading": "GEDCOM",
       "reference": {
         "name": "Referenz-GEDCOM",
-        "desc": "GEDCOM-Datei im Vault, mit der abgeglichen wird, z. B. der letzte Reexport aus einer Online-Datenbank. Leer lassen, um den Abgleich zu überspringen.",
+        "desc": "GEDCOM-Datei im Vault, mit der abgeglichen wird, z. B. ein Reexport aus einer Online-Datenbank. Leer lassen: Abgleich mit dem neuesten eigenen Export.",
         "placeholder": "Export/reexport.ged"
       },
       "report": {
@@ -159,6 +159,7 @@
       "message": "{{count}} Personen bekommen die ID aus der Referenz als xrefs-Eintrag ({{source}}): {{added}} neu, {{changed}} geändert. Nur Zuordnungen über die UID. {{removed}} Einträge werden entfernt (nicht mehr in der Referenz).",
       "btnConfirm": "Übernehmen"
     },
-    "done": "{{count}} Personen aktualisiert."
+    "done": "{{count}} Personen aktualisiert.",
+    "ownExport": "Nicht nötig: Abgleich mit dem eigenen Export, die uuid genügt ({{source}}-Einträge in xrefs werden nicht gepflegt)."
   }
 }

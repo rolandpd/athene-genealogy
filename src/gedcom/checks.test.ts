@@ -254,6 +254,13 @@ describe('Rückabgleich xrefs', () => {
 		expect(r.reference?.staleRef).toEqual(['Moser, Monika I0332.md']);
 	});
 
+	it('gleicht xrefs nicht ab, wenn die Referenz der eigene Export ist', () => {
+		const own = runChecks(m, { ...OPTS, referenceSource: 'S00239', ownExport: true }, readGedcomIndividuals(ged));
+		expect(own.reference?.missingRef).toEqual([]);
+		expect(own.reference?.staleRef).toEqual([]);
+		expect(own.reference?.matches.filter(x => x.person)).toHaveLength(r.reference!.matches.filter(x => x.person).length);
+	});
+
 	it('ordnet Referenzpersonen ohne UID weiterhin über die XREF zu', () => {
 		const noUid = readGedcomIndividuals(['0 @I1482398500@ INDI', '1 NAME Josef /Huber/'].join('\n'));
 		const mm = model([person('Mayr, Josef I0003.md', { kekule: true, xrefs: ['S00239:1482398500'] })], []);

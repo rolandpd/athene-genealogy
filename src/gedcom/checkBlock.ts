@@ -50,11 +50,12 @@ class CheckBlock extends MarkdownRenderChild {
 		button.onclick = () => void this.render();
 		const body = el.createDiv();
 		try {
-			const { result, refPath, hasReference } = await runVaultChecks(this.plugin.app, this.settings());
+			const { result, refPath, hasReference, ownExport } = await runVaultChecks(this.plugin.app, this.settings());
 			const created = moment().format('DD.MM.YYYY HH:mm:ss');
 			const markdown = renderSection(this.section, result, {
 				created,
 				referencePath: hasReference ? refPath : undefined,
+				ownExport,
 				referenceSource: this.settings().gedcomReferenceSource || undefined,
 				gedbasPersonUrl: GEDBAS_PERSON_URL,
 			});

@@ -89,7 +89,7 @@
       "heading": "GEDCOM",
       "reference": {
         "name": "GEDCOM de référence",
-        "desc": "Fichier GEDCOM du coffre utilisé pour la comparaison, p. ex. la dernière réexportation d’une base en ligne. Laisser vide pour ignorer la comparaison.",
+        "desc": "Fichier GEDCOM du coffre utilisé pour la comparaison, p. ex. une réexportation d’une base en ligne. Laisser vide pour comparer avec le dernier export propre.",
         "placeholder": "Export/reexport.ged"
       },
       "report": {
@@ -159,6 +159,7 @@
       "message": "{{count}} personnes reçoivent l'ID de référence dans xrefs ({{source}}) : {{added}} nouveaux, {{changed}} modifiés. Uniquement par UID. {{removed}} entrées seront supprimées (plus dans la référence).",
       "btnConfirm": "Reprendre"
     },
-    "done": "{{count}} personnes mises à jour."
+    "done": "{{count}} personnes mises à jour.",
+    "ownExport": "Inutile : comparaison avec l’export propre, l’uuid suffit (les entrées {{source}} dans xrefs ne sont pas maintenues)."
   }
 }

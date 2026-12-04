@@ -89,7 +89,7 @@
       "heading": "GEDCOM",
       "reference": {
         "name": "GEDCOM di riferimento",
-        "desc": "File GEDCOM nel vault con cui confrontare, ad es. l’ultima riesportazione da un database online. Lasciare vuoto per saltare il confronto.",
+        "desc": "File GEDCOM nel vault con cui confrontare, ad es. una riesportazione da un database online. Lasciare vuoto per confrontare con l’ultima esportazione propria.",
         "placeholder": "Export/reexport.ged"
       },
       "report": {
@@ -159,6 +159,7 @@
       "message": "{{count}} persone ricevono l'ID di riferimento in xrefs ({{source}}): {{added}} nuovi, {{changed}} modificati. Solo corrispondenze per UID. {{removed}} voci saranno rimosse (non più nel riferimento).",
       "btnConfirm": "Riprendi"
     },
-    "done": "{{count}} persone aggiornate."
+    "done": "{{count}} persone aggiornate.",
+    "ownExport": "Non necessario: confronto con l’esportazione propria, basta l’uuid (le voci {{source}} in xrefs non vengono mantenute)."
   }
 }

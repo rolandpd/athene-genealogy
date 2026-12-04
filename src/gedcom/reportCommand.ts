@@ -6,6 +6,7 @@ import { collectVaultModel } from './collect';
 import { readGedcomIndividuals } from './gedcomReader';
 import type { GedcomIndividual } from './model';
 import { renderReport } from './report';
+import { latestExport } from './exportFiles';
 
 export const GEDBAS_PERSON_URL = 'https://gedbas.genealogy.net/person/show/';
 
@@ -18,9 +19,11 @@ export function templatePaths(settings: AthenePluginSettings): Set<string> {
  * Liest Vault und Referenz-GEDCOM und führt alle Prüfungen aus.
  * Gemeinsame Grundlage für Prüfbericht und Familien-Command, damit beide denselben Umfang sehen.
  */
-export async function runVaultChecks(app: App, settings: AthenePluginSettings): Promise<{ result: CheckResult; refPath: string; hasReference: boolean }> {
+export async function runVaultChecks(app: App, settings: AthenePluginSettings): Promise<{ result: CheckResult; refPath: string; hasReference: boolean; ownExport: boolean }> {
 	let reference: GedcomIndividual[] | undefined;
-	const refPath = settings.gedcomReferencePath ? normalizePath(settings.gedcomReferencePath) : '';
+	// Ohne eingestellte Referenz-GEDCOM: der neueste eigene Export (GEDBAS behält die _UID)
+	const ownExport = !settings.gedcomReferencePath;
+	const refPath = ownExport ? (await latestOwnExport(app, settings)) ?? '' : normalizePath(settings.gedcomReferencePath);
 	if (refPath) {
 		if (await app.vault.adapter.exists(refPath)) {
 			reference = readGedcomIndividuals(await app.vault.adapter.read(refPath));
@@ -34,18 +37,28 @@ export async function runVaultChecks(app: App, settings: AthenePluginSettings): 
 			currentYear: new Date().getFullYear(),
 			livingYears: settings.gedcomLivingYears,
 			referenceSource: settings.gedcomReferenceSource || undefined,
+			ownExport,
 		},
 		reference,
 	);
-	return { result, refPath, hasReference: !!reference };
+	return { result, refPath, hasReference: !!reference, ownExport };
+}
+
+/** Neuester `YYYY-MM-DD-athene-export.ged` im Exportordner. */
+async function latestOwnExport(app: App, settings: AthenePluginSettings): Promise<string | undefined> {
+	const folder = normalizePath(settings.gedcomExportFolder || '/');
+	const dir = folder === '/' ? '' : folder;
+	if (dir && !(await app.vault.adapter.exists(dir))) return undefined;
+	return latestExport((await app.vault.adapter.list(dir)).files);
 }
 
 /** Erstellt den GEDCOM-Prüfbericht und öffnet ihn. */
 export async function createGedcomReport(app: App, settings: AthenePluginSettings): Promise<void> {
-	const { result, refPath, hasReference } = await runVaultChecks(app, settings);
+	const { result, refPath, hasReference, ownExport } = await runVaultChecks(app, settings);
 	const markdown = renderReport(result, {
 		created: moment().format('DD.MM.YYYY HH:mm'),
 		referencePath: hasReference ? refPath : undefined,
+		ownExport,
 		referenceSource: settings.gedcomReferenceSource || undefined,
 		gedbasPersonUrl: GEDBAS_PERSON_URL,
 	});

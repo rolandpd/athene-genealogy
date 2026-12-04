@@ -89,7 +89,7 @@
       "heading": "GEDCOM",
       "reference": {
         "name": "Referencyjny GEDCOM",
-        "desc": "Plik GEDCOM w sejfie do porównania, np. ostatni reeksport z bazy online. Pozostaw puste, aby pominąć porównanie.",
+        "desc": "Plik GEDCOM w sejfie do porównania, np. ponowny eksport z bazy online. Pozostaw puste, aby porównać z ostatnim własnym eksportem.",
         "placeholder": "Export/reexport.ged"
       },
       "report": {
@@ -159,6 +159,7 @@
       "message": "{{count}} osób otrzyma ID referencyjne w xrefs ({{source}}): {{added}} nowych, {{changed}} zmienionych. Tylko dopasowania po UID. {{removed}} wpisów zostanie usuniętych (brak w referencji).",
       "btnConfirm": "Przejmij"
     },
-    "done": "Zaktualizowano {{count}} osób."
+    "done": "Zaktualizowano {{count}} osób.",
+    "ownExport": "Niepotrzebne: porównanie z własnym eksportem, wystarczy uuid (wpisy {{source}} w xrefs nie są utrzymywane)."
   }
 }

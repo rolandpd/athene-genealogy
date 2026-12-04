@@ -6,6 +6,7 @@ import { runVaultChecks } from './reportCommand';
 import { readGedcomIndividuals } from './gedcomReader';
 import { writeGedcom } from './writer';
 import { type GedcomHeader, headerFromNote } from './header';
+import { exportFileName } from './exportFiles';
 
 /** Kopfdaten aus der Notiz der Referenzquelle (`id` = Einstellung „Referenzquelle“, z. B. S00239). */
 async function readHeader(app: App, source: string): Promise<GedcomHeader | undefined> {
@@ -48,7 +49,7 @@ export async function exportGedcom(app: App, settings: AthenePluginSettings, ver
 
 	const folder = normalizePath(settings.gedcomExportFolder || '/');
 	if (folder !== '/' && !app.vault.getAbstractFileByPath(folder)) await app.vault.createFolder(folder);
-	const path = normalizePath(`${folder === '/' ? '' : folder + '/'}${moment().format('YYYY-MM-DD')}-athene-export.ged`);
+	const path = normalizePath(`${folder === '/' ? '' : folder + '/'}${exportFileName(moment().format('YYYY-MM-DD'))}`);
 	await app.vault.adapter.write(path, text);
 	new Notice(t('gedcom.exported', { path, persons, families, estimated: estimatedDeaths, lost: lost.length }), 10000);
 }
