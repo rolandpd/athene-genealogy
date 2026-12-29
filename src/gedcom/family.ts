@@ -12,6 +12,22 @@ export function groupOf(personPath: string | undefined): string | undefined {
 	return parts.length >= 3 ? parts[parts.length - 2] : undefined;
 }
 
+/** Elternpaar ohne Familien-Datensatz */
+interface ParentPair {
+	father?: string;
+	mother?: string;
+}
+
+/**
+ * Bestätigte Paare, denen auch nach erneuter Prüfung noch ein Datensatz fehlt.
+ * Seit der Rückfrage kann eine Familie von Hand oder über einen zweiten Dialog entstanden sein.
+ */
+export function stillMissing<T extends ParentPair>(confirmed: ParentPair[], current: T[]): T[] {
+	const key = (p: ParentPair) => `${p.father ?? ''}|${p.mother ?? ''}`;
+	const keys = new Set(confirmed.map(key));
+	return current.filter(p => keys.has(key(p)));
+}
+
 export interface FamilyNote {
 	folder: string;
 	path: string;

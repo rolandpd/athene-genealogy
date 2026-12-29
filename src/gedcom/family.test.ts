@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRelations, checkFamilies, matchReference } from './checks';
-import { groupOf, renderFamilyNote } from './family';
+import { groupOf, renderFamilyNote, stillMissing } from './family';
 import type { VaultEvent, VaultModel, VaultPerson } from './model';
 
 const person = (path: string, extra: Partial<VaultPerson> = {}): VaultPerson =>
@@ -32,6 +32,14 @@ describe('Familien', () => {
 		const result = checkFamilies(model, buildRelations(model), new Set([kind]));
 		expect(result.missing).toEqual([{ father: adoptiv, mother: mutter }]);
 		expect(result.withoutUuid).toEqual(['Familien/Zw-MayKlh/F0001.md']);
+	});
+
+	it('legt nach der Rückfrage nur an, was dann noch fehlt und bestätigt wurde', () => {
+		const a = { father: adoptiv, mother: mutter };
+		const b = { father: vater, mother: undefined };
+		expect(stillMissing([a, b], [{ ...b }])).toEqual([b]); // a inzwischen angelegt
+		expect(stillMissing([a], [a, b])).toEqual([a]); // b kam neu hinzu, nicht bestätigt
+		expect(stillMissing([a], [])).toEqual([]);
 	});
 
 	it('ergänzt eine vorhandene Familie mit nur einem Elternteil statt eine zweite anzulegen', () => {
