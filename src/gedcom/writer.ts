@@ -4,6 +4,7 @@ import { type CheckResult, isPrivate, pairKey } from './checks';
 import type { GedcomHeader } from './header';
 import { personUids } from './uid';
 import { type EventTypeDef, type VaultCitation, type VaultEvent, type VaultPerson, linkText, parseWikilink } from './model';
+import { resolvePlaces } from './place';
 
 /**
  * GEDCOM 5.5.1-Export für GEDBAS.
@@ -183,9 +184,9 @@ export function writeGedcom(r: CheckResult, opts: WriterOptions): WriterResult {
 		.sort((a, b) => (a.id ?? a.path).localeCompare(b.id ?? b.path));
 	const personXref = new Map(persons.map(p => [p.path, xrefOf(p.id, p.basename)]));
 
-	// ── Orte: PLAC = Name der Ort-Notiz (ohne ID); Kreis/Land kommen später über GOV bzw. die Orts-Hierarchie
+	// ── Orte: PLAC = Gemeinde (Orts-Regel, siehe place.ts), Name der Ort-Notiz ohne ID; Kreis/Land kommen später über GOV bzw. die Orts-Hierarchie
 	const placeLines = (e: { place?: string; placeDetails?: string[]; placeText?: string }, level: number, extraAddress?: string): string[] => {
-		const place = e.place ? model.places?.get(e.place) : undefined;
+		const { main: place, details: exact } = resolvePlaces(model.places, [e.place, ...(e.placeDetails ?? [])]);
 		if (!place) {
 			// Ort als Freitext (ohne Ort-Notiz), z.B. "KL Buchenwald (bei Weimar)"
 			if (!e.placeText) return extraAddress ? [line(level, 'ADDR', clip(extraAddress))] : [];
@@ -202,8 +203,8 @@ export function writeGedcom(r: CheckResult, opts: WriterOptions): WriterResult {
 				line(level + 2, 'LATI', `${place.lat >= 0 ? 'N' : 'S'}${Math.abs(place.lat)}`),
 				line(level + 2, 'LONG', `${place.long >= 0 ? 'E' : 'W'}${Math.abs(place.long)}`));
 		}
-		// genauere Orte aus `Ort` (Hof, Kirche) als ADR1, PLZ als POST
-		const details = (e.placeDetails ?? []).map(p => model.places?.get(p)?.name).filter((n): n is string => !!n);
+		// genauere Orte (Hof, Kirche) als ADR1, PLZ als POST
+		const details = exact.map(p => p.name);
 		if (extraAddress) details.push(extraAddress);
 		const post = place.address?.match(/\b([A-Z]{2}-\d{4,5})\b/)?.[1];
 		if (details.length || post) {

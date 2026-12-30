@@ -66,14 +66,14 @@ describe('writeGedcom', () => {
 			ev('E3', 'Geburt', [v], '[[1820|1820?]]'),
 			ev('E4', 'Tod', [m], '[[1890-01-02|02.01.1890]]'),
 			ev('E5', 'Beruf', [v], '[[1850|1850]]', { occupation: 'Bauer' }),
-			ev('E6', 'Taufe', [k], '[[1850-03-02|02.03.1850]]', { religion: 'römisch-katholisch' }),
+			ev('E6', 'Taufe', [k], '[[1850-03-02|02.03.1850]]', { religion: 'römisch-katholisch', place: 'Orte/Hof P0999.md' }),
 			ev('E7', 'Heirat', [k, priv], '[[1880|1880]]'),
 			ev('E8', 'Wehrdienst', [k], '[[1870|1870]]', { privacy: '[[Sensitiv]]' }),
 		],
 		families: [{ path: 'F1.md', basename: 'F0001', id: 'F0001', uuid: 'dddddddddddddddddddddddddddddddddddd', father: v, mother: m }],
 		places: new Map([
 			['Orte/Wollishausen P0047.md', { path: 'Orte/Wollishausen P0047.md', name: 'Wollishausen', address: 'DE-86459 Wollishausen', gov: 'WOLSENJN58JI', lat: 48.32, long: 10.7 }],
-			['Orte/Hof P0999.md', { path: 'Orte/Hof P0999.md', name: 'Wollishausen, Schusterhof' }],
+			['Orte/Hof P0999.md', { path: 'Orte/Hof P0999.md', name: 'Wollishausen, Schusterhof', parent: 'Orte/Wollishausen P0047.md' }],
 		]),
 	};
 	const r = runChecks(model, { currentYear: 2026, livingYears: 100 });
@@ -107,6 +107,8 @@ describe('writeGedcom', () => {
 
 	it('schreibt den Namen der Ort-Notiz mit GOV, Koordinaten und Adresse, dazu Beruf und Konfession', () => {
 		expect(text).toContain('2 PLAC Wollishausen\r\n3 _GOV WOLSENJN58JI\r\n3 MAP\r\n4 LATI N48.32\r\n4 LONG E10.7\r\n2 ADDR\r\n3 ADR1 Wollishausen, Schusterhof, Hauptstraße 3\r\n3 ADR2 Wollishausen\r\n3 POST DE-86459');
+		// Ereignis nennt nur den Hof: PLAC ist trotzdem die Gemeinde
+		expect(text).toMatch(/1 CHR\r\n2 DATE 2 MAR 1850\r\n2 PLAC Wollishausen\r\n3 _GOV WOLSENJN58JI[^]*?3 ADR1 Wollishausen, Schusterhof\r\n3 ADR2 Wollishausen/);
 		expect(lines).toContain('1 OCCU Bauer');
 		expect(lines).toContain('1 RELI römisch-katholisch');
 	});

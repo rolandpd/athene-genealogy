@@ -67,6 +67,8 @@ export interface VaultEvent {
 
 export interface VaultPlace {
 	path: string;
+	/** Übergeordneter Ort aus `Ort` der Ort-Notiz (Hof, Kirche, Friedhof → Gemeinde) */
+	parent?: string;
 	/** Name ohne ID, z. B. "Wollishausen" */
 	name: string;
 	/** z. B. "DE-86459 Wollishausen" */

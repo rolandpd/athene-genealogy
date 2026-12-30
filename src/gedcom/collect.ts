@@ -15,7 +15,7 @@ const textFields = (fm: FrontMatterCache): Record<string, string> => {
 	}
 	return out;
 };
-/** Erster Ort = Ort des Ereignisses, die weiteren sind genauere Angaben (Hof, Kirche). */
+/** Erster Ort = Ort des Ereignisses, die weiteren sind genauere Angaben (Hof, Kirche). Die Gemeinde ermittelt erst der Export (place.ts). */
 const places = (paths: string[]) => ({ place: paths[0], placeDetails: paths.length > 1 ? paths.slice(1) : undefined });
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : undefined);
 
@@ -137,6 +137,7 @@ export function collectVaultModel(app: App, exclude: Set<string> = new Set()): V
 			model.places!.set(file.path, {
 				path: file.path,
 				name: file.basename.replace(/\s+P\d+$/, ''),
+				parent: asArray(fm['Ort']).map(v => resolve(v, file)).find((p): p is string => !!p && p !== file.path),
 				address: str(fm['address']),
 				gov,
 				lat: loc.length === 2 && Number.isFinite(loc[0]) ? loc[0] : undefined,
